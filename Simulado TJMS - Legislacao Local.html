@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Simulador de Questões – MVP Web</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f5f7fa;margin:0;padding:24px}
+.container{max-width:900px;margin:auto;background:#fff;padding:20px;border-radius:12px}
+.header{font-size:14px;color:#6b7280;margin-bottom:24px;display:flex;gap:12px;align-items:center}
+.enunciado{background:#eef2ff;border-left:4px solid #6366f1;padding:16px;border-radius:8px;color:#3730a3;text-align:justify;margin-bottom:16px;white-space:pre-wrap}
+.option-row{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.scissor{width:26px;height:26px;border-radius:50%;border:2px solid #93c5fd;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.scissor.striked{border-color:#ef4444;color:#ef4444}
+.option{flex:1;display:flex;gap:12px;padding:14px;border:1px solid #e5e7eb;border-radius:10px;cursor:pointer}
+.option[data-selected="true"]{border-color:#3b82f6;background:#eff6ff}
+.option.strike .text{text-decoration:line-through;color:#6b7280}
+.letter{width:26px;height:26px;min-width:26px;min-height:26px;aspect-ratio:1/1;border-radius:50%;border:2px solid #fb7185;display:flex;align-items:center;justify-content:center;color:#fb7185;font-weight:bold;line-height:1;box-sizing:border-box}
+.actions{position:sticky;bottom:0;background:#fff;margin-top:20px;padding:10px 0;display:flex;justify-content:space-between;align-items:center}
+button{padding:8px 14px;border-radius:6px;border:none;cursor:pointer}
+button:disabled{opacity:.6;cursor:not-allowed}
+.primary{background:#2563eb;color:#fff}.secondary{background:#e5e7eb}
+.comment{margin-top:24px;background:#eef2ff;padding:16px;border-radius:8px;display:none}
+
+/* === PATCH FEEDBACK VISUAL PÓS-CONFIRMAÇÃO === */
+.option.correct{
+  border-color:#16a34a;
+  background:#ecfdf5;
+}
+
+.option.wrong{
+  border-color:#dc2626;
+  background:#fef2f2;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <strong>Simulado TJ-MS – Legislação específica</strong>
+    <span id="qCounter">QUESTÃO 1 / 1</span>
+    <span id="score" style="margin-left:auto;font-weight:600;">
+      <span style="color:#16a34a;">✔️</span> <span id="ok" style="color:#16a34a;">0</span> |
+      <span style="color:#dc2626;">❌</span> <span id="err" style="color:#dc2626;">0</span>
+    </span>
+  </div>
+
+  <div class="enunciado" id="enunciado"></div>
+  <div id="options"></div>
+
+  <div class="actions">
+    <span id="commentLabel" style="font-weight:700;color:#3730a3;">🔒 🎓 Comentário do professor após confirmar</span>
+    <button id="confirmBtn" class="primary" onclick="confirmAnswer()">Confirmar</button>
+    <button class="secondary" onclick="nextQuestion()">Próxima</button>
+  </div>
+
+  <div class="comment" id="comment"></div>
+</div>
+
+<script>
+// ==============================
+// DATASET INTEGRAL (EXTRAÇÃO COMPLETA)
+// ==============================
+const questions = [
+  {
+    id: 1,
+    enunciado: `O Município de "Águas Claras", atualmente distrito judiciário vinculado a uma comarca vizinha, pleiteia a sua elevação à categoria de Comarca. O Tribunal de Justiça realiza o levantamento de dados e constata que o município possui população de doze mil habitantes, cinco mil e duzentos eleitores e conta com cadeia pública e alojamento policial adequados. Todavia, o relatório do juiz diretor do foro aponta um movimento forense de apenas cento e oitenta feitos anuais. Diante do forte clamor social e da localização estratégica do município em região de fronteira, a Presidência do Tribunal avalia a possibilidade jurídica de atender ao pleito.
+
+À luz do disposto na Lei nº 1.511/1994 (CODJ-MS), é correto afirmar que a criação da Comarca de "Águas Claras":`,
+    alternatives: {
+      A: "é vedada, uma vez que o movimento forense inferior a duzentos feitos anuais é um requisito objetivo absoluto, insuscetível de flexibilização administrativa.",
+      B: "poderá ocorrer, pois o Tribunal de Justiça, mediante decisão fundamentada no interesse público, pode dispensar o requisito do movimento forense, observada a disponibilidade financeira.",
+      C: "depende exclusivamente da construção prévia do prédio do fórum, sendo este o único requisito que, se ausente, impede a instalação imediata, independentemente do número de processos.",
+      D: "é possível, desde que haja a comprovação de existência de unidade de internação de adolescentes, requisito indispensável para a criação de qualquer nova comarca no estado.",
+      E: "não poderá ser efetivada, pois a dispensa de requisitos prevista em lei restringe-se apenas à exigência de número mínimo de eleitores e habitantes, não alcançando o movimento forense."
+    },
+    correct: "B",
+    comment: `QUESTÃO 1 – Gabarito Comentado
+
+A – INCORRETA: O movimento forense não é um requisito absoluto. O parágrafo único do Art. 14 prevê expressamente a possibilidade de dispensa dos requisitos estabelecidos nos incisos I a IV (que inclui o movimento forense) quando o interesse público justificar.
+
+B – CORRETA: A assertiva reflete a inteligência do Art. 14, parágrafo único, da Lei nº 1.511/1994. O dispositivo permite que os requisitos de movimento forense (I), população (II), eleitores (III) e cadeia pública (IV) sejam dispensados quando houver interesse público, conveniência da administração e disponibilidade financeira.
+
+C – INCORRETA: A previsão de edificação ou local para funcionamento (Art. 14, V) é um requisito, mas a questão versa sobre a possibilidade de criar a comarca apesar do baixo movimento forense. Ademais, o Art. 14, V não está no rol dos itens dispensáveis pelo parágrafo único.
+
+D – INCORRETA: A exigência de unidade de internação de adolescentes (Art. 15, IV) é um requisito associado à elevação de entrância, e não especificamente listado no Art. 14 como requisito para a criação de uma comarca básica.
+
+E – INCORRETA: Ao contrário do afirmado, a lei autoriza a dispensa de todos os requisitos dos incisos I a IV do Art. 14 (movimento forense, população, eleitores e estrutura carcerária/policial), e não apenas de eleitores e habitantes.`
+  },
+  {
+    id: 2,
+    enunciado: `Durante um estudo de reestruturação judiciária, a Corregedoria-Geral de Justiça do Mato Grosso do Sul analisa a situação de duas unidades distintas.
+1. Na Comarca de "Rio Azul", de Entrância Especial, uma das Varas Cíveis atingiu o acervo de 1.400 feitos distribuídos no último ano, sugerindo-se o desdobramento do juízo em dois, o que resultaria em 700 feitos para cada nova vara.
+2. Na Comarca de "Campo Verde", uma Vara Criminal registrou a distribuição de apenas 150 feitos no último ano.
+
+Considerando os requisitos para criação, instalação e extinção de unidades previstos no CODJ-MS, conclui-se corretamente que:`,
+    alternatives: {
+      A: "O desdobramento em \"Rio Azul\" é vedada, pois a lei exige que cada nova vara resultante detenha, no mínimo, oitocentos feitos anuais.",
+      B: "A instalação da nova vara em \"Rio Azul\", caso aprovada, será autorizada mediante ato do Governador do Estado, após aprovação do projeto de lei na Assembleia Legislativa.",
+      C: "A Vara Criminal de \"Campo Verde\" poderá ter suas atividades encerradas, uma vez que a distribuição inferior a duzentos feitos por ano autoriza tal medida.",
+      D: "A criação da nova vara em \"Rio Azul\" prescinde de parecer da Corregedoria-Geral de Justiça, bastando a verificação objetiva do número de feitos.",
+      E: "Em \"Campo Verde\", a baixa distribuição implica necessariamente o rebaixamento automático da entrância da comarca, mas não o encerramento das atividades da vara."
+    },
+    correct: "C",
+    comment: `QUESTÃO 2 - Gabarito Comentado
+
+A – INCORRETA: O Art. 16, I, estabelece que para a criação de novas varas ou desdobramento em comarcas de entrância especial, deve caber, no mínimo, seiscentos feitos para cada nova vara. Como o cálculo resultaria em 700 feitos (1.400 / 2), o desdobramento é permitido.
+
+B – INCORRETA: De acordo com o Art. 19, é o Conselho Superior da Magistratura, mediante ato próprio, que autorizará a instalação da vara, fixando data e local. A questão confunde o processo legislativo de criação de cargos com o ato administrativo de instalação da unidade judiciária.
+
+C – CORRETA: Conforme o Art. 17, in fine, a distribuição de menos de duzentos feitos por ano pode ensejar o encerramento das atividades da respectiva vara. O caso narrado (150 feitos) se enquadra perfeitamente na hipótese legal.
+
+D – INCORRETA: A prévia correição e o parecer da Corregedoria-Geral de Justiça são requisitos indispensáveis previstos expressamente no Art. 16, II, não podendo ser dispensados.
+
+E – INCORRETA: A consequência jurídica prevista no Art. 17 para a distribuição inferior a duzentos feitos é o "encerramento das atividades da respectiva vara", e não o rebaixamento automático da comarca.`
+  },
+  {
+    id: 3,
+    enunciado: `Durante sessão de julgamento de um processo administrativo disciplinar em face do magistrado "X", o Conselho Superior da Magistratura (CSM) do Estado de Mato Grosso do Sul proferiu decisão desfavorável ao indiciado. Durante a sessão, o advogado do magistrado solicitou a palavra para realizar sustentação oral, pedido que foi indeferido pelo Presidente. Inconformado com a decisão final que aplicou a penalidade, o magistrado pretende recorrer.
+
+Considerando as normas de funcionamento e a competência recursal previstas no Código de Organização e Divisão Judiciárias de MS (Lei nº 1.511/1994), é correto afirmar que:`,
+    alternatives: {
+      A: "A sessão do Conselho é pública, sendo nula a decisão proferida em sessão reservada, e o advogado teria direito irrestrito ao uso da palavra para defesa de seu constituinte.",
+      B: "Contra a decisão do Conselho Superior da Magistratura caberá recurso para o Tribunal Pleno, no prazo de quinze dias, dotado de efeito suspensivo automático.",
+      C: "O advogado podería usar da palavra apenas pela ordem, para esclarecer equívoco ou dúvida, e o recurso contra a decisão caberá ao Órgão Especial, no prazo de cinco dias, recebido via de regra apenas no efeito devolutivo.",
+      D: "O recurso deverá ser interposto perante o próprio Conselho Superior da Magistratura, que fará o juízo de retratação, não havendo previsão de recurso hierárquico para outro órgão do Tribunal.",
+      E: "A decisão do Conselho é irrecorrível na esfera administrativa, restando ao magistrado apenas a via judicial para anulação do ato, dado o caráter soberano das decisões disciplinares do CSM."
+    },
+    correct: "C",
+    comment: `QUESTÃO 3 - Gabarito Comentado
+
+A – INCORRETA: O Art. 44 estabelece expressamente que as sessões do Conselho Superior da Magistratura serão reservadas (e não públicas), assegurando-se o direito de presença da parte ou advogado.
+
+B – INCORRETA: O Art. 48 define que o órgão competente para o recurso é o Órgão Especial (e não o Tribunal Pleno), e o prazo é de cinco dias (e não quinze). Além disso, a regra é o efeito devolutivo.
+
+C – CORRETA: A alternativa agrupa corretamente as disposições dos artigos 44 e 48. O Art. 44 veda o uso da palavra pelo advogado, salvo se intervier pela ordem para esclarecer equívoco ou dúvida. Já o Art. 48 determina que o recurso vai para o Órgão Especial, em cinco dias, com efeito devolutivo, exceto se demonstrado risco de lesão grave e de difícil reparação.
+
+D – INCORRETA: Existe previsão expressa de recurso para o Órgão Especial no Art. 48, tornando incorreta a afirmação de que o recurso seria apenas um pedido de reconsideração ou retratação interno.
+
+E – INCORRETA: A via administrativa não se esgota no CSM, pois o Art. 48 prevê recurso para o Órgão Especial.`
+  },
+  {
+    id: 4,
+    enunciado: `O Presidente do Conselho Superior da Magistratura recebe duas demandas distintas em seu gabinete:
+1. Uma representação formal formulada por um jurisdicionado contra um Promotor de Justiça, alegando falta funcional em um processo da comarca.
+2. A informação oficial de que o Juiz de Direito da Comarca de "Serra Alta" fixou residência em cidade vizinha, sem a devida autorização do Tribunal, deslocando-se diariamente para o trabalho.
+
+Diante desses fatos, à luz da Lei 1.511/1994, a conduta correta a ser adotada pelo Conselho ou seu Presidente é:`,
+    alternatives: {
+      A: "Arquivar a representação contra o Promotor por ilegitimidade de parte e, quanto ao juiz, determinar sua imediata remoção compulsória para outra comarca de igual entrância.",
+      B: "Julgar o mérito da representação contra o Promotor de Justiça, aplicando a sanção cabível, e instaurar processo de demissão contra o juiz por abandono de cargo.",
+      C: "Encaminhar a representação contra o Promotor ao Procurador-Geral de Justiça e, quanto ao juiz, determinar as substituições legais e solicitar ao Corregedor-Geral a instauração de sindicância.",
+      D: "Remeter a representação do Promotor à Corregedoria-Geral de Justiça para apuração e, no caso do juiz, conceder prazo de trinta dias para regularização da residência antes de qualquer punição.",
+      E: "Convocar sessão extraordinária do Conselho para julgar ambos os casos conjuntamente, dado o poder de suprema inspeção da Magistratura sobre todos os atores do sistema de justiça."
+    },
+    correct: "C",
+    comment: `QUESTÃO 4 - Gabarito Comentado
+
+A – INCORRETA: A remoção compulsória é uma penalidade que exige processo prévio; o procedimento imediato previsto no Art. 49 é a determinação das substituições legais e solicitação de sindicância.
+
+B – INCORRETA: O CSM não tem competência para julgar membros do Ministério Público. O Art. 45, II, determina o encaminhamento prévio ao Procurador-Geral de Justiça.
+
+C – CORRETA: A alternativa está em perfeita consonância com a lei. Quanto ao Promotor, aplica-se o Art. 45, II (encaminhar ao PGJ). Quanto ao juiz residindo fora da sede sem autorização, aplica-se o Art. 49: o Presidente determinará incontinenti que se façam as substituições legais e solicitará ao Corregedor-Geral de Justiça que instaure sindicância.
+
+D – INCORRETA: Representações contra membros do MP não vão para a Corregedoria de Justiça, mas sim para o PGJ. Além disso, a atitude quanto ao juiz no Art. 49 é de ação imediata (incontinenti) para substituição e apuração, não apenas concessão de prazo.
+
+E – INCORRETA: O poder de inspeção da Magistratura (Art. 45, I) limita-se aos serviços da Justiça e seus servidores/juízes. O CSM não possui hierarquia disciplinar sobre membros do Ministério Público (Art. 45, II).`
+  },
+  {
+    id: 5,
+    enunciado: `O Corregedor-Geral de Justiça do Estado de Mato Grosso do Sul, no exercício de suas atribuições, praticou dois atos distintos na mesma semana:
+1. Editou o Provimento nº X/2025, estabelecendo novas regras gerais e obrigatórias sobre o horário de atendimento ao público, vinculando todos os cartórios extrajudiciais do estado.
+2. Proferiu decisão final em um pedido de providências, indeferindo um requerimento específico formulado pelo titular do 1º Ofício de Notas da Capital, Sr. "Mévio".
+
+Inconformado, "Mévio" consulta seu advogado sobre a possibilidade de recorrer administrativamente de ambos os atos. À luz do Código de Organização e Divisão Judiciárias de MS (Lei nº 1.511/1994), a orientação correta é que:`,
+    alternatives: {
+      A: "Ambos os atos são irrecorríveis na esfera administrativa, pois as decisões do Corregedor-Geral encerram a instância administrativa, restando apenas a via judicial.",
+      B: "Cabe recurso administrativo contra a decisão proferida no pedido de providências, dirigido ao Conselho Superior da Magistratura no prazo de cinco dias, mas não cabe recurso do Provimento normativo.",
+      C: "Cabe recurso administrativo contra ambos os atos, dirigido ao Órgão Especial do Tribunal de Justiça, no prazo comum de quinze dias, tendo em vista o princípio do duplo grau.",
+      D: "O recurso contra o Provimento deve ser interposto perante o Corregedor-Adjunto, enquanto o recurso contra a decisão do caso concreto deve ser dirigido ao Presidente do Tribunal de Justiça.",
+      E: "Cabe recurso apenas contra o Provimento normativo, por ter alcance geral, sendo a decisão do caso concreto irrecorrível por tratar de matéria de ordem interna corporis."
+    },
+    correct: "B",
+    comment: `QUESTÃO 5 - Gabarito Comentado
+
+A – INCORRETA: A lei prevê expressamente a possibilidade de recurso contra decisões originárias do Corregedor-Geral, não sendo estas irrecorríveis.
+
+B – CORRETA: Conforme o Art. 60, das decisões do Corregedor-Geral em matéria originária cabe recurso para o Conselho Superior da Magistratura, no prazo de cinco dias. Contudo, o Parágrafo Único do mesmo artigo veda expressamente o recurso de atos normativos (como o Provimento) ou que se refiram à disciplina e ordem dos serviços.
+
+C – INCORRETA: O órgão competente para o recurso é o Conselho Superior da Magistratura, e não o Órgão Especial, e o prazo é de cinco dias, não quinze. Além disso, o ato normativo (Provimento) é irrecorrível administrativamente.
+
+D – INCORRETA: Não há previsão legal de recurso ao Corregedor-Adjunto ou ao Presidente do TJ nesses moldes. A competência recursal é do Conselho Superior da Magistratura.
+
+E – INCORRETA: A lógica é inversa: o ato normativo é irrecorrível, enquanto a decisão no caso concreto (pedido de providências) admite recurso.`
+  },
+  {
+    id: 6,
+    enunciado: `Chega ao conhecimento da Corregedoria-Geral de Justiça a notícia de graves irregularidades ocorrendo na Comarca de "Rio Verde". Há denúncias de que o Juiz de Direito titular estaria cobrando valores indevidos para agilizar sentenças e de que o Chefe de Cartório estaria desviando custas processuais. Diante da gravidade, o Corregedor-Geral decide instaurar uma correição extraordinária para apurar os fatos.
+
+Considerando as regras de competência e procedimento das correições previstas no CODJ-MS, é correto afirmar que:`,
+    alternatives: {
+      A: "O Corregedor-Geral poderá delegar a um Juiz Auxiliar da Corregedoria a realização da correição extraordinária para apurar tanto a conduta do Chefe de Cartório quanto a do Juiz de Direito.",
+      B: "A correição extraordinária para averiguação de abusos atribuídos a magistrados deve ser presidida e dirigida pessoalmente pelo Corregedor-Geral de Justiça, não sendo passível de delegação a Juiz Auxiliar nesta parte específica.",
+      C: "A correição extraordinária depende de prévia autorização do Conselho Superior da Magistratura para ser instaurada, não podendo o Corregedor agir de ofício, sob pena de nulidade.",
+      D: "O Juiz de Direito da comarca vizinha deverá ser designado para realizar a correição, pois os juízes incumbidos de serviços correicionais não podem se afastar de sua comarca por mais de trinta dias.",
+      E: "Antes de instaurar a correição, o Corregedor-Geral é obrigado a convocar o magistrado denunciado para justificar-se pessoalmente em audiência pública, assegurando o contraditório prévio."
+    },
+    correct: "B",
+    comment: `QUESTÃO 6 - Gabarito Comentado
+
+A – INCORRETA: Embora o Art. 52 permita a delegação de poderes aos Juízes Auxiliares para correições em geral, o Art. 190 traz uma regra específica: correições extraordinárias para averiguar abusos de magistrados são presididas e dirigidas pessoalmente pelo Corregedor-Geral.
+
+B – CORRETA: A assertiva reflete a exigência do Art. 190. Quando a irregularidade é atribuída a magistrado, a correição extraordinária é ato personalíssimo do Corregedor Geral de Justiça, podendo ocorrer em segredo de justiça.
+
+C – INCORRETA: O Art. 189 estabelece que as correições extraordinárias podem ser realizadas mediante determinação do Conselho Superior da Magistratura ou do Corregedor-Geral de Justiça (de ofício), sempre que tenham conhecimento de irregularidades.
+
+D – INCORRETA: O Art. 191 limita o afastamento do juiz incumbido de serviço correicional (quando aplicável) a no máximo oito dias, e não trinta. Além disso, a competência no caso de apuração contra magistrado é do Corregedor.
+
+E – INCORRETA: O Art. 55 prevê que o Corregedor poderá (faculdade) convidar o magistrado a justificar-se, e tal convite é feito em ofício reservado (não audiência pública). Não é um requisito obrigatório prévio à instauração da correição extraordinária.`
+  },
+  {
+    id: 7,
+    enunciado: `O Juiz de Direito da 1ª Vara Cível da Comarca de "Porto Real" entrou em gozo de férias regulamentares. Não havendo juiz substituto disponível na circunscrição, foi acionada a escala de substituição aprovada pelo Conselho Superior da Magistratura. Pela ordem, o substituto seria o Dr. Carlos, titular da comarca vizinha, mas este se encontrava de licença médica. Assim, assumiu a jurisdição o Dr. Bento, segundo na ordem da escala.
+
+Ocorre que, cinco dias após o Dr. Bento assumir a substituição, o Dr. Carlos retornou de sua licença médica e reivindicou a jurisdição da 1ª Vara de "Porto Real", alegando precedência na escala. Paralelamente, o Dr. Bento acumula, com esta, a jurisdição de sua própria vara e de outra comarca vaga, totalizando três jurisdições plenas simultâneas.
+
+Diante desse cenário, à luz do Art. 79 do Código de Organização e Divisão Judiciárias de MS (Lei nº 1.511/1994), é correto afirmar que:`,
+    alternatives: {
+      A: "O Dr. Bento deve cessar imediatamente a substituição em favor do Dr. Carlos, uma vez que a ordem da escala é hierárquica e o desaparecimento do impedimento impõe o retorno à ordem original.",
+      B: "O Dr. Bento conservará a jurisdição da comarca de \"Porto Real\" até o término das férias do titular, mesmo tendo desaparecido o impedimento do Dr. Carlos, que o antecedia na ordem de substituição.",
+      C: "A acumulação de três jurisdições plenas pelo Dr. Bento é absolutamente nula, pois a lei veda expressamente que qualquer juiz exerça, ao mesmo tempo, mais de uma substituição plena.",
+      D: "Para atuar nos processos da 1ª Vara de \"Porto Real\", o Dr. Bento prescinde de qualquer formalidade, bastando a publicação da portaria de férias do titular no Diário da Justiça.",
+      E: "Durante a substituição, o Dr. Bento está dispensado de comparecer fisicamente à comarca de \"Porto Real\", podendo despachar os processos remotamente de sua comarca de origem."
+    },
+    correct: "B",
+    comment: `QUESTÃO 7 - Gabarito Comentado
+
+A – INCORRETA: O Art. 79, § 4º, estabelece a regra da estabilidade da substituição: o substituto conserva a jurisdição enquanto não cessar o motivo que determinou a substituição (no caso, as férias do titular), embora, durante esta, desapareçam os impedimentos dos juízes que o antecediam na ordem.
+
+B – CORRETA: A assertiva aplica corretamente o disposto no Art. 79, § 4º. Uma vez assumida a substituição legalmente (devido ao impedimento momentâneo do anterior), o magistrado permanece nela até o retorno do titular, não havendo "troca" de substituto no meio do período apenas porque o anterior ficou disponível.
+
+C – INCORRETA: Embora a regra geral (Art. 79, § 3º) seja de que nenhum juiz pode exercer mais de duas substituições plenas, a lei permite exceção em caso de absoluta necessidade, a critério do Conselho Superior da Magistratura. Portanto, não é "absolutamente nula", pois há ressalva legal.
+
+D – INCORRETA: Conforme o Art. 79, § 5º, o substituto despachará o processo à vista de certidão de ausência do juiz titular, passada pelo escrivão do feito. Essa formalidade é exigida no processo.
+
+E – INCORRETA: O Art. 79, § 6º, impõe o dever de deslocamento: o juiz deve transportar-se, ao menos uma vez por quinzena, à comarca sob sua jurisdição plena como substituto.`
+  },
+  {
+    id: 8,
+    enunciado: `João, servidor público estadual efetivo ocupante do cargo de Analista Judiciário, pretende se candidatar ao cargo de Juiz de Paz no distrito onde reside há cinco anos. Ele possui 35 anos de idade e ensino superior completo. Paralelamente, na mesma comarca, o atual Juiz de Paz titular, Sr. Antônio, necessita solicitar uma licença de 60 dias para tratar de assuntos particulares. Verifica-se, contudo, que o cargo de suplente de Juiz de Paz naquele distrito encontra-se vago devido ao falecimento do titular.
+
+Diante dessas situações hipotéticas e do disposto na Lei nº 1.511/1994, é correto afirmar que:`,
+    alternatives: {
+      A: "A eleição para o cargo almejado por João deverá ocorrer simultaneamente com o próximo pleito para mandatos políticos (prefeito ou governador), visando à economia de recursos.",
+      B: "Caso eleito, João poderá acumular o cargo de Analista Judiciário com o de Juiz de Paz, desde que haja compatibilidade de horários, percebendo os vencimentos de ambos.",
+      C: "O pedido de licença do Sr. Antônio deverá ser dirigido ao Corregedor-Geral de Justiça e, diante da vacância do cargo de suplente, competirá ao Juiz Diretor do Foro da comarca nomear um juiz de paz ad hoc para atuar no período.",
+      D: "A remuneração de João, caso eleito, dar-se-á exclusivamente mediante o recebimento de custas e emolumentos pagos pelas partes nos processos de habilitação de casamento.",
+      E: "Na ausência do Juiz de Paz titular e do suplente, a competência para celebrar casamentos transfere-se automaticamente para o Oficial do Registro Civil das Pessoas Naturais, dispensada a nomeação de ad hoc."
+    },
+    correct: "C",
+    comment: `QUESTÃO 8 - Gabarito Comentado
+
+A – INCORRETA: O Art. 92, § 2º, veda expressamente a simultaneidade: "A eleição... não será simultânea com pleito para mandatos políticos". Quanto à filiação, o inciso III do Art. 92 proíbe apenas quem pertence a órgão de direção e de ação partidária, não o simples filiado.
+
+B – INCORRETA: De acordo com o Art. 93, § 3º, o servidor público, no exercício do mandato de juiz de paz, ficará afastado de seu cargo, emprego ou função. Não há possibilidade de acumulação, contando-se o tempo de serviço para todos os efeitos, exceto promoção por merecimento.
+
+C – CORRETA: A assertiva aborda dois pontos corretos. Primeiro, sobre a licença: conforme o Art. 94, licenças superiores a 30 dias devem ser requeridas ao Corregedor Geral de Justiça (o Sr. Antônio pediu 60 dias). Segundo, sobre a substituição: o Art. 94, § 2º determina que, nos casos de ausência do titular e do suplente, compete ao Juiz Diretor do Foro nomear juiz de paz ad hoc.
+
+D – INCORRETA: O Art. 93, § 1º, estabelece que os vencimentos serão fixados em lei estadual, sendo expressamente vedada a percepção de custas ou emolumentos.
+
+E – INCORRETA: A lei não prevê a transferência de competência para o Oficial do Registro Civil. O procedimento correto, na falta de titular e suplente, é a nomeação de um juiz de paz ad hoc pelo Diretor do Foro (Art. 94, § 2º).`
+},
+  {
+    id: 9,
+    enunciado: `Na Comarca de "Vale Verde", que conta com apenas duas Varas, atuam dois magistrados: Dr. Pedro, juiz vitalício, que exerce suas funções na comarca há cinco anos; e Dr. Lucas, também juiz vitalício, removido para a comarca há apenas dois anos. Em razão de um fato superveniente, Dr. Pedro e Dr. Lucas tornaram-se cunhados (parentes por afinidade em segundo grau). Diante dessa situação, configura-se a hipótese de incompatibilidade prevista no Código de Organização e Divisão Judiciárias, que veda o funcionamento simultâneo de parentes no mesmo juízo.
+
+Considerando os critérios legais de preferência para a permanência na comarca, é correto afirmar que:`,
+    alternatives: {
+      A: "Amboss deverão ser colocados em disponibilidade remunerada até que surja vaga em comarcas distintas, pois a incompatibilidade contamina a jurisdição de ambos os magistrados.",
+      B: "A preferência recairá sobre o Dr. Pedro, devendo o Dr. Lucas afastar-se, uma vez que, sendo ambos vitalícios, prevalece aquele que tiver mais tempo na comarca.",
+      C: "A preferência recairá sobre o Dr. Lucas, caso ele comprove ter mais tempo de serviço público no total, critério que prepondera sobre o tempo de comarca segundo a legislação local.",
+      D: "A incompatibilidade pode ser sanada se um dos magistrados se declarar impedido em todos os processos em que o outro tiver atuado, permitindo a permanência de ambos na comarca.",
+      E: "A escolha de quem deve permanecer será feita discricionariamente pelo Conselho Superior da Magistratura, com base no critério de merecimento aferido na última promoção."
+    },
+    correct: "B",
+    comment: `QUESTÃO 9 - Gabarito Comentado
+
+A – INCORRETA: A solução legal não é a disponibilidade de ambos, mas sim a aplicação de critérios de preferência para definir quem fica e quem sai (Art. 157). A disponibilidade (Art. 160) é a consequência para quem for privado do exercício.
+
+B – CORRETA: A questão exige a aplicação da ordem de preferência do Art. 157. O inciso I (vitaliciedade) não resolve, pois ambos são vitalícios. O critério de desempate seguinte é o inciso II: "se ambos vitalícios, o que tiver mais tempo na comarca". Dr. Pedro tem 5 anos e Dr. Lucas tem 2 anos; logo, Pedro tem preferência.
+
+C – INCORRETA: O tempo de serviço público (inciso III) é um critério subsidiário, utilizado apenas se houver empate no tempo de comarca, o que não é o caso.
+
+D – INCORRETA: O Art. 156 é taxativo ao dizer que "Não podem funcionar, simultaneamente...". Não há previsão de saneamento por impedimento processual caso a caso para manter a titularidade simultânea na mesma unidade/juízo incompatível.
+
+E – INCORRETA: A lei estabelece critérios objetivos (vitalício, tempo na comarca, tempo de serviço público), não deixando margem para escolha discricionária baseada em merecimento para este fim.`
+},
+  {
+    id: 10,
+  enunciado: `Devido a uma reorganização judiciária, a 2ª Vara da Comarca de "Montanha Azul" foi extinta. O Dr. Augusto, juiz titular da referida vara, optou por não aceitar a titularidade de outra vara que se encontrava vaga na região, sendo, consequentemente, posto em disponibilidade por ato do Tribunal de Justiça. Passados dois anos, diante do crescimento demográfico, a 2ª Vara de "Montanha Azul" foi restaurada, e o Tribunal de Justiça designou o Dr. Augusto para reassumi-la.
+
+Considerando o regime jurídico da disponibilidade e o processo de retorno à atividade previstos na Lei nº 1.511/1994 (CODJ-MS), é correto afirmar que:`,
+  alternatives: {
+    A: "Durante o período em que permaneceu em disponibilidade, o Dr. Augusto percebeu subsídio proporcional ao tempo de serviço e ficou impedido de concorrer à promoção, ainda que pelo critério de antiguidade.",
+    B: "Ao ser colocado em disponibilidade, o magistrado permaneceu vinculado ao quadro ordinário da magistratura, mantendo-se a sua vaga original \"congelada\" à espera de seu eventual retorno ou aproveitamento.",
+    C: "Uma vez restaurada a vara e publicado o ato de designação para o retorno, caso o Dr. Augusto não entre em exercício no prazo de trinta dias, ficará configurado o abandono do cargo.",
+    D: "A disponibilidade decorrente da extinção de vara tem natureza punitiva administrativa, razão pela qual o tempo de afastamento não é computado como tempo de serviço para fins de aposentadoria ou disponibilidade.",
+    E: "O retorno do magistrado à vara restaurada é facultativo, podendo o Dr. Augusto recusar a designação e permanecer em disponibilidade remunerada indefinidamente até que surja uma vaga de seu interesse exclusivo."
+  },
+  correct: "C",
+  comment: `QUESTÃO 10 - Gabarito Comentado
+
+A – INCORRETA: Conforme o Art. 222, a disponibilidade, salvo a punitiva, outorga ao magistrado a percepção de seu subsídio integral e a contagem de tempo de serviço como se em exercício estivesse, bem como a possibilidade de concorrer à promoção por antiguidade. O caso narrado (extinção de vara) não é punitivo.
+
+B – INCORRETA: De acordo com o Art. 221, o magistrado em disponibilidade será classificado em quadro suplementar, e não no ordinário, provendo-se imediatamente a respectiva vaga (se houvesse cargo vago deixado por ele, seria preenchido; no caso de extinção, a vaga deixa de existir, mas ele sai do quadro ativo principal).
+
+C – CORRETA: A assertiva reproduz a consequência prevista no Parágrafo único do Art. 223. Restaurada a vara, o TJ designa o juiz. Se ele não entrar em exercício em trinta dias após a publicação do ato, considera-se abandonado o cargo.
+
+D – INCORRETA: A disponibilidade por extinção de vara (Art. 223, I) não é punitiva. A disponibilidade punitiva é uma hipótese específica (Art. 223, IV). Sendo não punitiva, o tempo conta como exercício (Art. 222).
+
+E – INCORRETA: O texto do Parágrafo único do Art. 223 utiliza a expressão imperativa "deverá assumir o cargo", e impõe a penalidade gravíssima de perda do cargo (abandono) caso não assuma em 30 dias. Portanto, o retorno não é facultativo nessa hipótese de restauração da unidade.`
+}
+];
+
+
+
+// ==============================
+// STATE
+// ==============================
+let currentIndex=0;
+let focused=null;
+let acertos=0;
+let erros=0;
+let locked=false;
+
+// ==============================
+// RENDER
+// ==============================
+function renderQuestion(){
+  const q=questions[currentIndex];
+  document.getElementById('qCounter').innerText=`QUESTÃO ${currentIndex+1} / ${questions.length}`;
+  document.getElementById('enunciado').innerHTML="<strong>Enunciado</strong>\n\n"+q.enunciado;
+
+  const optionsDiv=document.getElementById('options');
+  optionsDiv.innerHTML='';
+
+  for(const key in q.alternatives){
+    const row=document.createElement('div');
+    row.className='option-row';
+    row.innerHTML=`<div class="scissor" onclick="strike(this)">✂️</div><div class="option" onclick="selectFinal(this,'${key}')"><div class="letter">${key}</div><div class="text">${q.alternatives[key]}</div></div>`;
+    optionsDiv.appendChild(row);
+  }
+
+  document.getElementById('comment').style.display='none';
+  document.getElementById('confirmBtn').disabled=false;
+  document.getElementById('commentLabel').innerText='🔒 🎓 Comentário do professor após confirmar';
+  focused=null;
+  locked=false;
+}
+
+// ==============================
+// ACTIONS
+// ==============================
+function strike(sc){
+  if(locked)return;
+  const op=sc.parentElement.querySelector('.option');
+  if(op.dataset.selected){delete op.dataset.selected; focused=null;}
+  op.classList.toggle('strike');
+  sc.classList.toggle('striked');
+}
+
+function selectFinal(el,key){
+  if(locked)return;
+  document.querySelectorAll('.option[data-selected="true"]').forEach(o=>o.removeAttribute('data-selected'));
+  if(el.classList.contains('strike')){
+    el.classList.remove('strike');
+    const sc=el.parentElement.querySelector('.scissor');
+    if(sc) sc.classList.remove('striked');
+  }
+  el.setAttribute('data-selected','true');
+  focused=key;
+}
+
+
+function confirmAnswer(){
+  if(!focused || locked) return;
+  locked = true;
+
+  document.getElementById('confirmBtn').disabled = true;
+  document.getElementById('commentLabel').innerText =
+    '🔓 🎓 Comentário do professor liberado';
+
+  const correctKey = questions[currentIndex].correct;
+
+  // percorre todas as alternativas
+  document.querySelectorAll('.option').forEach(option => {
+    const letter = option.querySelector('.letter').innerText;
+
+    // alternativa correta → verde
+    if(letter === correctKey){
+      option.classList.add('correct');
+    }
+
+    // alternativa escolhida errada → vermelho
+    if(letter === focused && letter !== correctKey){
+      option.classList.add('wrong');
+    }
+  });
+
+  // contador
+  if(focused === correctKey){ acertos++; }
+  else { erros++; }
+
+  document.getElementById('ok').innerText = acertos;
+  document.getElementById('err').innerText = erros;
+
+  // comentário
+  const commentEl = document.getElementById('comment');
+  commentEl.innerHTML =
+    questions[currentIndex].comment.replace(/\n/g,'<br>');
+  commentEl.style.display = 'block';
+  commentEl.scrollIntoView({ behavior:'smooth' });
+}
+
+
+function nextQuestion(){
+  if(currentIndex<questions.length-1){currentIndex++; renderQuestion();}
+  else{alert('Fim do simulado');}
+}
+
+// ==============================
+// INIT
+// ==============================
+renderQuestion();
+</script>
+</body>
+</html>
